@@ -35,6 +35,7 @@ class Prefs(context: Context) {
     /** Creates a new identity, so the Apple TV sees a brand-new device (e.g. after renaming). */
     fun resetIdentity() {
         sp.edit().remove("pairing_id").remove("seed").apply()
+        sp.all.keys.filter { it.startsWith("aircred_") }.forEach { k -> sp.edit().remove(k).apply() }
         pairedKeys().forEach { forget(it) }
     }
 
@@ -52,10 +53,22 @@ class Prefs(context: Context) {
             .apply()
     }
 
+    fun airplayCredentials(key: String): AtvCredentials? {
+        val v = sp.getString("aircred_$key", null) ?: return null
+        val parts = v.split(":")
+        return if (parts.size == 2) AtvCredentials(parts[0].unhex(), parts[1].unhex()) else null
+    }
+
+    fun saveAirplayCredentials(key: String, c: AtvCredentials) {
+        sp.edit().putString("aircred_$key", "${c.atvId.hex()}:${c.atvLtpk.hex()}").apply()
+    }
+
+    fun forgetAirplay(key: String) = sp.edit().remove("aircred_$key").apply()
+
     fun pairedAs(key: String): String? = sp.getString("paired_name_$key", null)
 
     fun forget(key: String) {
-        sp.edit().remove("cred_$key").remove("paired_name_$key").apply()
+        sp.edit().remove("cred_$key").remove("paired_name_$key").remove("aircred_$key").apply()
         if (lastDevice?.key == key) lastDevice = null
     }
 

@@ -326,6 +326,9 @@ class CompanionClient(
         sendFrame(Frame.E_OPACK, Opack.pack(msg))
     }
 
+    /** Opens a URL / deep link (e.g. youtube://…) in the matching app on the Apple TV. */
+    suspend fun launchUrl(url: String) = request("_launchApp", linkedMapOf("_urlS" to url), 10_000)
+
     fun hid(cmd: HidCommand, down: Boolean) {
         send("_hidC", linkedMapOf("_hBtS" to if (down) 1 else 2, "_hidC" to cmd.code))
     }

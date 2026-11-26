@@ -34,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import de.atvremote.app.ui.AirPlayPinDialog
+import de.atvremote.app.ui.CastSheet
 import de.atvremote.app.ui.DevicesSheet
 import de.atvremote.app.ui.Palette
 import de.atvremote.app.ui.PinDialog
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        if (savedInstanceState == null) vm.handleShare(intent)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -59,6 +62,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 var settings by remember { mutableStateOf(false) }
                 var devices by remember { mutableStateOf(false) }
+                var cast by remember { mutableStateOf(false) }
                 val snackbar = remember { SnackbarHostState() }
 
                 LaunchedEffect(vm.message) {
@@ -66,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(Unit) {
                     // first launch: show the device list straight away
-                    if (vm.current == null && vm.mode == Mode.WIFI) devices = true
+                    if (vm.current == null && vm.mode == Mode.WIFI && intent?.action != android.content.Intent.ACTION_SEND) devices = true
                 }
                 BackHandler(enabled = settings) { settings = false }
 
@@ -84,10 +88,12 @@ class MainActivity : ComponentActivity() {
                         label = "screen"
                     ) { s ->
                         if (s) SettingsScreen(vm) { settings = false }
-                        else RemoteScreen(vm, onDevices = { devices = true }, onSettings = { settings = true })
+                        else RemoteScreen(vm, onDevices = { devices = true }, onSettings = { settings = true }, onCast = { cast = true })
                     }
                     if (devices) DevicesSheet(vm) { devices = false }
+                    if (cast) CastSheet(vm) { cast = false }
                     PinDialog(vm)
+                    AirPlayPinDialog(vm.deviceName)
                     SnackbarHost(
                         snackbar,
                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp)
@@ -97,6 +103,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        vm.handleShare(intent)
     }
 
     override fun onResume() {

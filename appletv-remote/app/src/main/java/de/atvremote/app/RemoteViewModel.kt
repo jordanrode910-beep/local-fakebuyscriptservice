@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.atvremote.app.cast.CastController
 import de.atvremote.protocol.CompanionClient
 import de.atvremote.protocol.PairingException
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +75,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        CastController.init(app)
         discovery.start()
         current?.let { if (mode == Mode.WIFI && prefs.credentials(it.key) != null) connect(it) }
     }
@@ -128,6 +130,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     c.startSession()
                     state = ConnState.Connected
+                    pendingLaunch?.let { (u, yt) -> pendingLaunch = null; launchOnTv(u, yt) }
                 } else {
                     c.startPairing()
                     pinError = null
@@ -248,6 +251,72 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     fun irUnpair() = viewModelScope.launch(irDispatcher) {
         val ok = ir.unpair(irRemoteId)
         withContext(Dispatchers.Main) { message = if (ok) "Entkopplungssignal gesendet" else "IR-Sender nicht verfügbar" }
+    }
+
+    // ------------------------------------------------------------------ casting
+
+    private fun castTarget(): AtvDevice? = current ?: run {
+        message = "Bitte zuerst oben ein Apple TV auswählen"; null
+    }
+
+    fun castPhoto(uri: android.net.Uri) { castTarget()?.let { CastController.castPhoto(it, uri) } }
+    fun castVideo(uri: android.net.Uri) { castTarget()?.let { CastController.castVideo(it, uri) } }
+
+    fun castLink(text: String) {
+        val d = castTarget() ?: return
+        val url = Regex("""https?://\S+""").find(text)?.value?.trimEnd('.', ',', ')', '"')
+        if (url == null) { message = "Kein Link gefunden"; return }
+        val path = url.substringBefore('?').lowercase()
+        if (listOf(".mp4", ".m4v", ".mov", ".m3u8").any { path.endsWith(it) }) {
+            CastController.castUrl(d, url); return
+        }
+        val yt = youTubeId(url)
+        launchOnTv(if (yt != null) "youtube://www.youtube.com/watch?v=$yt" else url, yt != null)
+    }
+
+    private var pendingLaunch: Pair<String, Boolean>? = null
+
+    private fun youTubeId(url: String): String? {
+        val patterns = listOf(
+            Regex("""youtu\.be/([A-Za-z0-9_-]{6,})"""),
+            Regex("""youtube\.com/.*[?&]v=([A-Za-z0-9_-]{6,})"""),
+            Regex("""youtube\.com/(?:shorts|live|embed)/([A-Za-z0-9_-]{6,})"""),
+        )
+        return patterns.firstNotNullOfOrNull { it.find(url)?.groupValues?.get(1) }
+    }
+
+    private fun launchOnTv(url: String, youtube: Boolean) {
+        val c = client
+        if (c == null || state != ConnState.Connected) {
+            pendingLaunch = url to youtube
+            message = "Verbinde mit dem Apple TV …"
+            current?.let { if (state !is ConnState.Connecting && state != ConnState.AwaitingPin) connect(it) }
+            return
+        }
+        viewModelScope.launch {
+            message = try {
+                c.launchUrl(url)
+                if (youtube) "YouTube wird auf dem Apple TV geöffnet" else "Wird auf dem Apple TV geöffnet"
+            } catch (e: Exception) {
+                "Das Apple TV kann diesen Link nicht öffnen – probiere „Bildschirm teilen“"
+            }
+        }
+    }
+
+    fun handleShare(intent: android.content.Intent?) {
+        if (intent == null) return
+        if (intent.action == de.atvremote.app.cast.ScreenCastService.ACTION_STOP) { CastController.stop(); return }
+        if (intent.action != android.content.Intent.ACTION_SEND) return
+        val type = intent.type ?: ""
+        @Suppress("DEPRECATION")
+        val stream: android.net.Uri? = if (android.os.Build.VERSION.SDK_INT >= 33)
+            intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java)
+        else intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM)
+        when {
+            type.startsWith("image/") && stream != null -> castPhoto(stream)
+            type.startsWith("video/") && stream != null -> castVideo(stream)
+            else -> intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.let { castLink(it) }
+        }
     }
 
     // ------------------------------------------------------------------ settings

@@ -175,15 +175,44 @@ fun GradientButton(text: String, modifier: Modifier = Modifier, enabled: Boolean
     }
 }
 
-/** Dialog for the 4-digit code that the Apple TV shows on screen. */
+/** Dialog for the 4-digit code that the Apple TV shows on screen (remote pairing). */
 @Composable
 fun PinDialog(vm: RemoteViewModel) {
     if (vm.state != ConnState.AwaitingPin) return
+    PinEntryDialog(
+        title = "Code eingeben",
+        text = "Auf „${vm.current?.name ?: "Apple TV"}“ wird jetzt ein 4-stelliger Code angezeigt. " +
+            "Dein Handy erscheint dort als „${vm.deviceName}“.",
+        busy = vm.pinBusy, error = vm.pinError,
+        onSubmit = { vm.submitPin(it) }, onCancel = { vm.cancelPairing() },
+    )
+}
+
+/** Same dialog for AirPlay pairing (needed when AirPlay is restricted on the Apple TV). */
+@Composable
+fun AirPlayPinDialog(name: String) {
+    if (de.atvremote.app.cast.CastController.state !is de.atvremote.app.cast.CastState.NeedPin) return
+    PinEntryDialog(
+        title = "AirPlay-Code",
+        text = "Zum Abspielen will das Apple TV einmalig einen Code. Er wird jetzt auf dem Fernseher angezeigt. " +
+            "Dein Handy erscheint als „$name“.",
+        busy = de.atvremote.app.cast.CastController.pinBusy,
+        error = de.atvremote.app.cast.CastController.pinError,
+        onSubmit = { de.atvremote.app.cast.CastController.submitPin(it) },
+        onCancel = { de.atvremote.app.cast.CastController.cancelPin() },
+    )
+}
+
+@Composable
+fun PinEntryDialog(
+    title: String, text: String, busy: Boolean, error: String?,
+    onSubmit: (String) -> Unit, onCancel: () -> Unit,
+) {
     var pin by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(vm.pinError) { if (vm.pinError != null) pin = "" }
+    LaunchedEffect(error) { if (error != null) pin = "" }
 
-    Dialog(onDismissRequest = { vm.cancelPairing() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         LaunchedEffect(Unit) {
             kotlinx.coroutines.delay(150)
             runCatching { focus.requestFocus() }
@@ -202,20 +231,16 @@ fun PinDialog(vm: RemoteViewModel) {
                 Icon(Icons.Rounded.Lock, null, tint = Color.White)
             }
             Spacer(Modifier.height(16.dp))
-            Text("Code eingeben", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.text)
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.text)
             Spacer(Modifier.height(8.dp))
-            Text(
-                "Auf „${vm.current?.name ?: "Apple TV"}“ wird jetzt ein 4-stelliger Code angezeigt. " +
-                    "Dein Handy erscheint dort als „${vm.deviceName}“.",
-                color = Palette.textDim, fontSize = 14.sp, textAlign = TextAlign.Center
-            )
+            Text(text, color = Palette.textDim, fontSize = 14.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(22.dp))
             BasicTextField(
                 value = pin,
                 onValueChange = { v ->
                     val digits = v.filter(Char::isDigit).take(4)
                     pin = digits
-                    if (digits.length == 4 && !vm.pinBusy) vm.submitPin(digits)
+                    if (digits.length == 4 && !busy) onSubmit(digits)
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.focusRequester(focus),
@@ -238,12 +263,12 @@ fun PinDialog(vm: RemoteViewModel) {
             )
             Spacer(Modifier.height(14.dp))
             when {
-                vm.pinBusy -> CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accentA, strokeWidth = 2.dp)
-                vm.pinError != null -> Text("${vm.pinError}. Auf dem TV erscheint gleich ein neuer Code.", color = Palette.err, fontSize = 13.sp, textAlign = TextAlign.Center)
+                busy -> CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accentA, strokeWidth = 2.dp)
+                error != null -> Text("$error. Auf dem TV erscheint gleich ein neuer Code.", color = Palette.err, fontSize = 13.sp, textAlign = TextAlign.Center)
                 else -> Spacer(Modifier.height(22.dp))
             }
             Spacer(Modifier.height(10.dp))
-            TextButton(onClick = { vm.cancelPairing() }) { Text("Abbrechen", color = Palette.textDim) }
+            TextButton(onClick = onCancel) { Text("Abbrechen", color = Palette.textDim) }
         }
     }
 }

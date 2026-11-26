@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Pause
@@ -50,7 +51,7 @@ import de.atvremote.app.RemoteKey
 import de.atvremote.app.RemoteViewModel
 
 @Composable
-fun RemoteScreen(vm: RemoteViewModel, onDevices: () -> Unit, onSettings: () -> Unit) {
+fun RemoteScreen(vm: RemoteViewModel, onDevices: () -> Unit, onSettings: () -> Unit, onCast: () -> Unit) {
     val haptic = rememberHaptic(vm.haptics)
     val ir = vm.mode == Mode.IR
     Column(
@@ -90,6 +91,10 @@ fun RemoteScreen(vm: RemoteViewModel, onDevices: () -> Unit, onSettings: () -> U
                 }
                 if (!ir) Icon(Icons.Rounded.ExpandMore, null, tint = Palette.textDim, modifier = Modifier.padding(start = 4.dp))
             }
+            IconButton(onClick = onCast, modifier = Modifier.size(48.dp).clip(CircleShape).glass(CircleShape)) {
+                Icon(Icons.Rounded.Cast, "Auf TV zeigen", tint = Palette.text)
+            }
+            Spacer(Modifier.width(10.dp))
             IconButton(onClick = onSettings, modifier = Modifier.size(48.dp).clip(CircleShape).glass(CircleShape)) {
                 Icon(Icons.Rounded.Tune, "Einstellungen", tint = Palette.text)
             }
@@ -100,6 +105,8 @@ fun RemoteScreen(vm: RemoteViewModel, onDevices: () -> Unit, onSettings: () -> U
             listOf("WLAN" to Icons.Rounded.Wifi, "Infrarot" to Icons.Rounded.SettingsRemote),
             if (ir) 1 else 0
         ) { vm.switchMode(if (it == 1) Mode.IR else Mode.WIFI) }
+
+        CastBar()
 
         // ---------------------------------------------------------- connection banner
         val st = vm.state

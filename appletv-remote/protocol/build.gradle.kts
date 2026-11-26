@@ -21,6 +21,6 @@ val testSrc = sourceSets.create("itest") {
 }
 tasks.register<JavaExec>("itest") {
     classpath = testSrc.runtimeClasspath
-    mainClass.set("ItestKt")
+    mainClass.set(project.findProperty("itestMain") as String? ?: "ItestKt")
     args = (project.findProperty("itestArgs") as String? ?: "").split(" ").filter { it.isNotBlank() }
 }

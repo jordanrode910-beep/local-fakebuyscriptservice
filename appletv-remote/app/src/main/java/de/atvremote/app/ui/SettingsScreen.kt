@@ -129,7 +129,7 @@ fun SettingsScreen(vm: RemoteViewModel, onBack: () -> Unit) {
         }
 
         Text(
-            "TV Remote 1.0 · Nicht mit Apple verbunden.",
+            "TV Remote 1.1 · Nicht mit Apple verbunden.",
             color = Palette.textDim, fontSize = 12.sp, modifier = Modifier.padding(vertical = 24.dp).align(Alignment.CenterHorizontally)
         )
     }

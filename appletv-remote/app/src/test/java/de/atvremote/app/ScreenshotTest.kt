@@ -60,6 +60,16 @@ class ScreenshotTest {
         rule.mainClock.advanceTimeBy(1500)
         shot("2_remote")
 
+        rule.runOnUiThread {
+            de.atvremote.app.cast.CastController.debugSetState(
+                de.atvremote.app.cast.CastState.Playing("Urlaub_Kroatien.mp4", de.atvremote.app.cast.CastKind.VIDEO, 83.0, 245.0)
+            )
+        }
+        rule.mainClock.advanceTimeBy(800)
+        shot("6_casting")
+        rule.runOnUiThread { de.atvremote.app.cast.CastController.debugSetState(de.atvremote.app.cast.CastState.Idle) }
+        rule.mainClock.advanceTimeBy(800)
+
         rule.onNodeWithText("Infrarot", substring = true).performClick()
         rule.mainClock.advanceTimeBy(600)
         shot("3_remote_ir")
@@ -79,5 +89,15 @@ class ScreenshotTest {
         }
         rule.mainClock.advanceTimeBy(800)
         shot("5_pin")
+
+        rule.runOnUiThread {
+            val f = RemoteViewModel::class.java.getDeclaredField("state\$delegate").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST")
+            (f.get(vm) as androidx.compose.runtime.MutableState<ConnState>).value = ConnState.Connected
+        }
+        rule.mainClock.advanceTimeBy(800)
+        rule.onNodeWithContentDescription("Auf TV zeigen").performClick()
+        rule.mainClock.advanceTimeBy(1200)
+        shot("7_cast_menu")
     }
 }
